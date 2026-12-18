@@ -47,8 +47,8 @@ android {
         applicationId = "com.orion.player"
         minSdk = 24
         targetSdk = 35
-        versionCode = 73
-        versionName = "1.0.73-dev"
+        versionCode = 77
+        versionName = "1.0.76-dev"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
