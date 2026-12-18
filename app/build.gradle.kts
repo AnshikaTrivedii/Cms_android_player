@@ -5,13 +5,39 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-import java.util.Properties
+import java.io.File
 
-val keystorePropertiesFile = rootProject.file("keystore.properties")
-val keystoreProperties = Properties()
-if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(keystorePropertiesFile.inputStream())
+val devSigningVariableNames = listOf(
+    "ORION_DEV_KEYSTORE_PATH",
+    "ORION_DEV_STORE_PASSWORD",
+    "ORION_DEV_KEY_ALIAS",
+    "ORION_DEV_KEY_PASSWORD",
+)
+val devSigningValues = devSigningVariableNames.associateWith { System.getenv(it)?.takeIf(String::isNotBlank) }
+
+fun requireDevSigning() {
+    val missing = devSigningVariableNames.filter { devSigningValues[it] == null }
+    check(missing.isEmpty()) {
+        "Dev release signing is missing environment variables: ${missing.joinToString()}. See docs/dev-release.md."
+    }
+    val keystore = File(devSigningValues.getValue("ORION_DEV_KEYSTORE_PATH")!!)
+    check(keystore.isAbsolute && keystore.isFile) {
+        "ORION_DEV_KEYSTORE_PATH must point to an existing absolute keystore file outside this repository."
+    }
+    check(!keystore.canonicalFile.toPath().startsWith(rootProject.projectDir.canonicalFile.toPath())) {
+        "The new dev keystore must be stored outside this repository."
+    }
+    check(devSigningValues.getValue("ORION_DEV_KEY_ALIAS") == "orion-player-dev") {
+        "ORION_DEV_KEY_ALIAS must be orion-player-dev."
+    }
 }
+
+val releaseRequested = gradle.startParameter.taskNames.any { task ->
+    val name = task.substringAfterLast(':')
+    name.endsWith("Release", ignoreCase = true) ||
+        name.equals("assemble", ignoreCase = true) || name.equals("build", ignoreCase = true)
+}
+if (releaseRequested) requireDevSigning()
 
 android {
     namespace = "com.orion.player"
@@ -21,8 +47,8 @@ android {
         applicationId = "com.orion.player"
         minSdk = 24
         targetSdk = 35
-        versionCode = 63
-        versionName = "1.0.62"
+        versionCode = 73
+        versionName = "1.0.73-dev"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -32,11 +58,11 @@ android {
 
     signingConfigs {
         create("release") {
-            if (keystorePropertiesFile.exists()) {
-                keyAlias = keystoreProperties["keyAlias"] as String
-                keyPassword = keystoreProperties["keyPassword"] as String
-                storeFile = file(keystoreProperties["storeFile"] as String)
-                storePassword = keystoreProperties["storePassword"] as String
+            if (devSigningVariableNames.all { devSigningValues[it] != null }) {
+                keyAlias = devSigningValues.getValue("ORION_DEV_KEY_ALIAS")
+                keyPassword = devSigningValues.getValue("ORION_DEV_KEY_PASSWORD")
+                storeFile = file(devSigningValues.getValue("ORION_DEV_KEYSTORE_PATH")!!)
+                storePassword = devSigningValues.getValue("ORION_DEV_STORE_PASSWORD")
             }
         }
     }
@@ -45,11 +71,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = if (keystorePropertiesFile.exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -76,6 +98,10 @@ android {
         compose = true
         buildConfig = true
     }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst { requireDevSigning() }
 }
 
 dependencies {
