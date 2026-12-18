@@ -25,4 +25,10 @@ Thumbs.db
 # Keystore
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.b64
+*.base64
 keystore.properties
+/dev-signing/
+/dev-signing.zip

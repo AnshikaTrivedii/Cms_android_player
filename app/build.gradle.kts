@@ -5,17 +5,39 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-import java.util.Properties
+import java.io.File
 
-val keystorePropertiesFile = rootProject.file("keystore.properties")
-val keystoreProperties = Properties()
-if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(keystorePropertiesFile.inputStream())
+val signingVariableNames = listOf(
+    "ORION_RELEASE_KEYSTORE_PATH",
+    "ORION_RELEASE_STORE_PASSWORD",
+    "ORION_RELEASE_KEY_ALIAS",
+    "ORION_RELEASE_KEY_PASSWORD",
+)
+val signingValues = signingVariableNames.associateWith { System.getenv(it)?.takeIf(String::isNotBlank) }
+
+fun requireReleaseSigning() {
+    val missing = signingVariableNames.filter { signingValues[it] == null }
+    check(missing.isEmpty()) {
+        "Production release signing is missing environment variables: ${missing.joinToString()}. See docs/production-release.md."
+    }
+    val keystore = File(signingValues.getValue("ORION_RELEASE_KEYSTORE_PATH")!!)
+    check(keystore.isAbsolute && keystore.isFile) {
+        "ORION_RELEASE_KEYSTORE_PATH must point to an existing absolute keystore file outside this repository."
+    }
+    check(!keystore.canonicalFile.toPath().startsWith(rootProject.projectDir.canonicalFile.toPath())) {
+        "The production keystore must be stored outside this repository."
+    }
+    check(signingValues.getValue("ORION_RELEASE_KEY_ALIAS") == "orion-player-prod") {
+        "ORION_RELEASE_KEY_ALIAS must be orion-player-prod."
+    }
 }
-val releaseRequested = gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
-if (releaseRequested && !keystorePropertiesFile.exists()) {
-    error("Release signing requires keystore.properties and the production keystore")
+
+val explicitProductionRelease = gradle.startParameter.taskNames.any { task ->
+    val name = task.substringAfterLast(':')
+    (name.endsWith("Release", ignoreCase = true) && !name.endsWith("DevRelease", ignoreCase = true)) ||
+        name.equals("assemble", ignoreCase = true) || name.equals("build", ignoreCase = true)
 }
+if (explicitProductionRelease) requireReleaseSigning()
 
 android {
     namespace = "com.orion.player"
@@ -36,11 +58,11 @@ android {
 
     signingConfigs {
         create("release") {
-            if (keystorePropertiesFile.exists()) {
-                keyAlias = keystoreProperties["keyAlias"] as String
-                keyPassword = keystoreProperties["keyPassword"] as String
-                storeFile = file(keystoreProperties["storeFile"] as String)
-                storePassword = keystoreProperties["storePassword"] as String
+            if (signingVariableNames.all { signingValues[it] != null }) {
+                keyAlias = signingValues.getValue("ORION_RELEASE_KEY_ALIAS")
+                keyPassword = signingValues.getValue("ORION_RELEASE_KEY_PASSWORD")
+                storeFile = file(signingValues.getValue("ORION_RELEASE_KEYSTORE_PATH")!!)
+                storePassword = signingValues.getValue("ORION_RELEASE_STORE_PASSWORD")
             }
         }
     }
@@ -76,6 +98,10 @@ android {
         compose = true
         buildConfig = true
     }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst { requireReleaseSigning() }
 }
 
 dependencies {
