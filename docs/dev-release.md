@@ -24,7 +24,7 @@ Copy the `SHA256:` value.
 
 ## GitHub and Render setup
 
-In `AnshikaTrivedii/Cms_android_player`, create a `development` GitHub environment with required reviewers and restrict it to the `dev` branch. Set these **environment secrets**:
+The `development` GitHub environment in `AnshikaTrivedii/Cms_android_player` requires approval by `AnshikaTrivedii` and permits only the `dev` branch. It uses these **environment secrets**:
 
 | Secret | Value |
 | --- | --- |
@@ -35,15 +35,10 @@ In `AnshikaTrivedii/Cms_android_player`, create a `development` GitHub environme
 
 Set the `development` **environment variable** `ORION_DEV_CERT_SHA256` to the new public fingerprint. The workflow verifies this value against the finished APK before uploading it.
 
-The following commands pass the keystore and passwords directly to GitHub without showing them or creating Base64/password files:
+Run the setup script in an interactive terminal. It verifies the password with `keytool`, passes the keystore and password directly to GitHub without showing them or creating Base64/password files, sets the fingerprint variable, and prints the public fingerprint:
 
 ```bash
-DEV_REPO=AnshikaTrivedii/Cms_android_player
-DEV_KEYSTORE="$HOME/.config/orion-player/dev/orion-player-dev.p12"
-base64 < "$DEV_KEYSTORE" | gh secret set ORION_DEV_KEYSTORE_BASE64 --env development -R "$DEV_REPO"
-printf '%s' orion-player-dev | gh secret set ORION_DEV_KEY_ALIAS --env development -R "$DEV_REPO"
-bash -c 'read -r -s -p "Dev keystore password: " p </dev/tty; printf "\n" >&2; printf "%s" "$p" | gh secret set ORION_DEV_STORE_PASSWORD --env development -R AnshikaTrivedii/Cms_android_player; printf "%s" "$p" | gh secret set ORION_DEV_KEY_PASSWORD --env development -R AnshikaTrivedii/Cms_android_player; unset p'
-gh variable set ORION_DEV_CERT_SHA256 --env development -R "$DEV_REPO" --body 'PASTE_PUBLIC_DEV_SHA256_HERE'
+./scripts/configure-dev-signing.sh
 ```
 
 Set `PLAYER_RELEASE_CERT_SHA256` on the **Render dev backend** to the same new dev fingerprint and apply the environment change there. The backend verifies one signer and the `com.orion.player` package. Its release versionCode must exceed previously activated dev releases.
