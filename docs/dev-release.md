@@ -54,6 +54,8 @@ gh workflow run dev-apk.yml --ref dev -R AnshikaTrivedii/Cms_android_player
 gh run list --workflow dev-apk.yml -R AnshikaTrivedii/Cms_android_player --limit 5
 ```
 
-The first new-key dev APK uses `versionCode` 77, above the existing active Render release's code 76. Increase it above every previously activated Render release before each later upload. After accepting the APK, tag the source commit with `dev-player-v<versionCode>` and push the tag. The build script checks that future versionCodes exceed all such tags.
+The first new-key dev APK used `versionCode` 77. The update-enabled dev APK uses `versionCode` 78 so it can update devices already running code 77. Increase the code above every previously activated Render release before each later upload. After accepting the APK, tag the source commit with `dev-player-v<versionCode>` and push the tag. The build script checks that future versionCodes exceed all such tags.
+
+Install code 78 manually on devices still running code 77, because code 77 does not contain the APK updater. Subsequent CMS-managed silent updates require device-owner provisioning and a newer, identically signed dev release.
 
 Local debug builds remain `./gradlew :app:assembleDebug` and need no dev signing values. A local signed dev build uses the four `ORION_DEV_*` signing variables, `ORION_DEV_CERT_SHA256`, and `./scripts/build-dev-apk.sh`.

@@ -4,25 +4,11 @@ package com.orion.player.data.recovery
  * Runtime configuration for kiosk mode, foreground protection, and self-recovery.
  */
 object PlayerRuntimeConfig {
-    /** Default kiosk mode for production signage deployments. */
-    const val KIOSK_MODE_ENABLED_DEFAULT = true
+    /** Kiosk lock is off unless a device is explicitly provisioned for it. */
+    const val KIOSK_MODE_ENABLED_DEFAULT = false
 
     /** Watchdog health-check interval. */
     const val WATCHDOG_INTERVAL_MS = 30_000L
-
-    /**
-     * Delay before each auto-launch retry after boot. Android components, the display and
-     * the network are not all ready the instant BOOT_COMPLETED arrives, so the launch is
-     * retried on a widening schedule (~5 minutes total) instead of in a tight loop.
-     */
-    val BOOT_LAUNCH_BACKOFF_MS = longArrayOf(
-        5_000L,
-        10_000L,
-        20_000L,
-        40_000L,
-        60_000L,
-        120_000L
-    )
 
     /** No playback pulse for this long → treat as stuck. */
     const val PLAYBACK_STUCK_TIMEOUT_MS = 120_000L
