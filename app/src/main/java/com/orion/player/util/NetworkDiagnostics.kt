@@ -3,6 +3,8 @@ package com.orion.player.util
 import android.util.Log
 import com.orion.player.BuildConfig
 import com.orion.player.util.ApiErrorParser.readableMessage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import retrofit2.HttpException
@@ -21,25 +23,26 @@ object NetworkDiagnostics {
     }
 
     /**
-     * Wakes Render cold-start instances before pairing. Returns true if server responded.
+     * Checks API health before pairing or sync without blocking the caller thread.
      */
-    fun warmUpServer(client: OkHttpClient): WarmUpResult {
+    suspend fun warmUpServer(client: OkHttpClient): WarmUpResult = withContext(Dispatchers.IO) {
         val healthUrl = BuildConfig.BASE_URL.trimEnd('/') + "/health"
         val started = System.currentTimeMillis()
         Log.d(TAG, "warmUp GET $healthUrl")
 
-        return try {
+        try {
             val request = Request.Builder().url(healthUrl).get().build()
-            val response = client.newCall(request).execute()
-            val elapsed = System.currentTimeMillis() - started
-            val body = response.body?.string().orEmpty()
-            Log.d(TAG, "warmUp ← ${response.code} in ${elapsed}ms body=$body")
-            WarmUpResult(
-                success = response.isSuccessful,
-                statusCode = response.code,
-                elapsedMs = elapsed,
-                body = body
-            )
+            client.newCall(request).execute().use { response ->
+                val elapsed = System.currentTimeMillis() - started
+                val body = response.body?.string().orEmpty()
+                Log.d(TAG, "warmUp ← ${response.code} in ${elapsed}ms body=$body")
+                WarmUpResult(
+                    success = response.isSuccessful,
+                    statusCode = response.code,
+                    elapsedMs = elapsed,
+                    body = body
+                )
+            }
         } catch (e: Exception) {
             val elapsed = System.currentTimeMillis() - started
             logException("warmUp GET $healthUrl", e, elapsed)

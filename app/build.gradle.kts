@@ -47,13 +47,13 @@ android {
         applicationId = "com.orion.player"
         minSdk = 24
         targetSdk = 35
-        versionCode = 72
-        versionName = "1.0.71"
+        versionCode = 79
+        versionName = "1.0.78"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Default backend URL — override via BuildConfig or build flavors
-        buildConfigField("String", "BASE_URL", "\"https://d1i9m5txth9eo7.cloudfront.net/api/\"")
+        buildConfigField("String", "BASE_URL", "\"https://api.orion-spectra.com/api/\"")
     }
 
     signingConfigs {
